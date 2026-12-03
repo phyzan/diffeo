@@ -50,8 +50,8 @@ public:
 template<typename Derived, typename T, typename CoordSystem>
 struct BaseMetric{
 
+    using value_type = T;
     using CoordSys = CoordSystem;
-
     using Coords = Coordinates<CoordSys, T>;
 
     static constexpr size_t N = CoordSys::N;

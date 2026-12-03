@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Compile-time safe tensor operations</strong>
+  <strong>Geometric consistency in General Relativity at compile time</strong>
 </p>
 
 <p align="center">

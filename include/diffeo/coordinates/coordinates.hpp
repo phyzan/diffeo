@@ -124,6 +124,23 @@ void get_dxdX(
     static_assert(sizeof(T) == 0, "The Jacobian for this coordinate transformation has not been defined");
 }
 
+/**
+ @brief xB(xA) and J = dxA/dxB at xB, with xA = CoordSys and xB = NewCoordSys
+ @note Default implementation: calls get_coords(xB, xA, args...), then get_dxdX(J, xB, args...).
+ Overload it for a specific transformation when both can be computed together more cheaply
+ (e.g. MKS3D <- CKS3D in transformations.hpp); the overload is preferred over this default.
+*/
+template<typename T, typename CoordSys, typename NewCoordSys, typename... Args>
+void get_coords_and_dxdX(
+    Coordinates<NewCoordSys, T>& xB,
+    Jacobian<T, CoordSys, NewCoordSys>& jac,
+    const Coordinates<CoordSys, T>& xA,
+    const Args&... args){
+
+    get_coords(xB, xA, args...);
+    get_dxdX(jac, xB, args...);
+}
+
 
 
 } // namespace geom
