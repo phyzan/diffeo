@@ -12,6 +12,34 @@
 namespace geom{
 
 
+// ------------- Kerr radius --------------
+
+/**
+ @brief The Kerr radius r >= 0 of a CKS point: the root of r^4 - (R^2 - alpha^2) r^2 - alpha^2 z^2 = 0, with R^2 = x^2 + y^2 + z^2
+ @note r = 0 on the disk z = 0, x^2 + y^2 <= alpha^2 inside the inner horizon, where (r, theta) are not unique
+*/
+template<typename T, typename U>
+T kerr_radius_sqr(const Coordinates<CKS3D, T>& x_cks, const U alpha, const U /*h*/, const U /*r0*/){
+    const T z2 = x_cks.z()*x_cks.z();
+    const T b = x_cks.x()*x_cks.x() + x_cks.y()*x_cks.y() + z2 - alpha*alpha; // R^2 - alpha^2
+    const T d = sqrt(b*b + 4*alpha*alpha*z2);
+    // r^2 = (b + d)/2. When b < 0, it is written as 2 alpha^2 z^2/(d - b), which avoids the cancellation in b + d
+    const T r2 = (b >= 0) ? (b + d)/2 : 2*alpha*alpha*z2/(d - b);
+    return r2;
+}
+
+template<typename T, typename U>
+T kerr_radius_sqr(const Coordinates<SKS3D, T>& x_sks, const U /*alpha*/, const U /*h*/, const U /*r0*/){
+    return x_sks.r() * x_sks.r();
+}
+
+template<typename T, typename U>
+T kerr_radius_sqr(const Coordinates<MKS3D, T>& x_mks, const U /*alpha*/, const U /*h*/, const U r0){
+    T r = r0 + exp(x_mks.s());
+    return r*r;
+}
+
+
 // ============= Cartesian3D <-> Cylindrical3D =============
 
 template<typename T>
@@ -160,7 +188,7 @@ T vartheta_of(const T theta, const auto h){
 
 /// @brief x_sks(x_mks): r = r0 + e^s, theta = vartheta + (h/2) sin(2 vartheta)
 template<typename T, typename U>
-void get_coords(Coordinates<SKS3D, T>& x_sks, const Coordinates<MKS3D, T>& x_mks, const U h, const U r0){
+void get_coords(Coordinates<SKS3D, T>& x_sks, const Coordinates<MKS3D, T>& x_mks, const U /*alpha*/, const U h, const U r0){
     x_sks.r() = r0 + exp(x_mks.s());
     x_sks.theta() = x_mks.vartheta() + h/2 * sin(2*x_mks.vartheta());
     x_sks.phi_ks() = x_mks.phi_ks();
@@ -169,7 +197,7 @@ void get_coords(Coordinates<SKS3D, T>& x_sks, const Coordinates<MKS3D, T>& x_mks
 
 /// @brief x_mks(x_sks). vartheta(theta) has no closed form, and is found with Newton's method
 template<typename T, typename U>
-void get_coords(Coordinates<MKS3D, T>& x_mks, const Coordinates<SKS3D, T>& x_sks, const U h, const U r0){
+void get_coords(Coordinates<MKS3D, T>& x_mks, const Coordinates<SKS3D, T>& x_sks, const U /*alpha*/, const U h, const U r0){
     x_mks.s() = log(x_sks.r() - r0);
     x_mks.vartheta() = detail::vartheta_of(x_sks.theta(), h);
     x_mks.phi_ks() = x_sks.phi_ks();
@@ -177,7 +205,7 @@ void get_coords(Coordinates<MKS3D, T>& x_mks, const Coordinates<SKS3D, T>& x_sks
 
 /// @brief J = dx_mks/dx_sks at x_sks = diag(1/(r - r0), 1/(1 + h cos(2 vartheta)), 1)
 template<typename T, typename U>
-void get_dxdX(Jacobian<T, MKS3D, SKS3D>& jac, const Coordinates<SKS3D, T>& x_sks, const U h, const U r0){
+void get_dxdX(Jacobian<T, MKS3D, SKS3D>& jac, const Coordinates<SKS3D, T>& x_sks, const U /*alpha*/, const U h, const U r0){
     const T vartheta = detail::vartheta_of(x_sks.theta(), h);
     jac.fastor().fill(T(0));
 
@@ -188,7 +216,7 @@ void get_dxdX(Jacobian<T, MKS3D, SKS3D>& jac, const Coordinates<SKS3D, T>& x_sks
 
 /// @brief J = dx_sks/dx_mks at x_mks = diag(e^s, 1 + h cos(2 vartheta), 1). Unlike the inverse, needs no root-finding
 template<typename T, typename U>
-void get_dxdX(Jacobian<T, SKS3D, MKS3D>& jac, const Coordinates<MKS3D, T>& x_mks, const U h, const U /*r0*/){
+void get_dxdX(Jacobian<T, SKS3D, MKS3D>& jac, const Coordinates<MKS3D, T>& x_mks, const U /*alpha*/, const U h, const U /*r0*/){
     jac.fastor().fill(T(0));
     jac(0, 0) = exp(x_mks.s());
     jac(1, 1) = 1 + h*cos(2*x_mks.vartheta());
@@ -198,23 +226,9 @@ void get_dxdX(Jacobian<T, SKS3D, MKS3D>& jac, const Coordinates<MKS3D, T>& x_mks
 
 // ============= SKS3D <-> CKS3D =============
 
-/**
- @brief The Kerr radius r >= 0 of a CKS point: the root of r^4 - (R^2 - alpha^2) r^2 - alpha^2 z^2 = 0, with R^2 = x^2 + y^2 + z^2
- @note r = 0 on the disk z = 0, x^2 + y^2 <= alpha^2 inside the inner horizon, where (r, theta) are not unique
-*/
-template<typename T, typename U>
-T kerr_radius(const Coordinates<CKS3D, T>& x_cks, const U alpha){
-    const T z2 = x_cks.z()*x_cks.z();
-    const T b = x_cks.x()*x_cks.x() + x_cks.y()*x_cks.y() + z2 - alpha*alpha; // R^2 - alpha^2
-    const T d = sqrt(b*b + 4*alpha*alpha*z2);
-    // r^2 = (b + d)/2. When b < 0, it is written as 2 alpha^2 z^2/(d - b), which avoids the cancellation in b + d
-    const T r2 = (b >= 0) ? (b + d)/2 : 2*alpha*alpha*z2/(d - b);
-    return sqrt(r2);
-}
-
 /// @brief x_cks(x_sks): x + i y = (r + i alpha) sin(theta) e^{i phi_ks}, z = r cos(theta)
 template<typename T, typename U>
-void get_coords(Coordinates<CKS3D, T>& x_cks, const Coordinates<SKS3D, T>& x_sks, const U alpha){
+void get_coords(Coordinates<CKS3D, T>& x_cks, const Coordinates<SKS3D, T>& x_sks, const U alpha, const U /*h*/, const U /*r0*/){
     const T sin_th = sin(x_sks.theta());
     const T cos_ph = cos(x_sks.phi_ks());
     const T sin_ph = sin(x_sks.phi_ks());
@@ -228,10 +242,10 @@ void get_coords(Coordinates<CKS3D, T>& x_cks, const Coordinates<SKS3D, T>& x_sks
  phi_ks = atan2(y, x) - atan(alpha/r) is not the Cartesian azimuth, and is set to 0 on the axis x = y = 0
 */
 template<typename T, typename U>
-void get_coords(Coordinates<SKS3D, T>& x_sks, const Coordinates<CKS3D, T>& x_cks, const U alpha){
+void get_coords(Coordinates<SKS3D, T>& x_sks, const Coordinates<CKS3D, T>& x_cks, const U alpha, const U h, const U r0){
     const T x = x_cks.x();
     const T y = x_cks.y();
-    const T r = kerr_radius(x_cks, alpha);
+    const T r = sqrt(kerr_radius_sqr(x_cks, alpha, h, r0));
     const T rho = sqrt(x*x + y*y); // = sqrt(r^2 + alpha^2) sin(theta)
 
     x_sks.r() = r;
@@ -243,7 +257,7 @@ void get_coords(Coordinates<SKS3D, T>& x_sks, const Coordinates<CKS3D, T>& x_cks
 
 /// @brief J = dx_cks/dx_sks at x_sks. The phi_ks column is (-y, x, 0), a rotation about the z axis
 template<typename T, typename U>
-void get_dxdX(Jacobian<T, CKS3D, SKS3D>& jac, const Coordinates<SKS3D, T>& x_sks, const U alpha){
+void get_dxdX(Jacobian<T, CKS3D, SKS3D>& jac, const Coordinates<SKS3D, T>& x_sks, const U alpha, const U /*h*/, const U /*r0*/){
     const T r = x_sks.r();
     const T sin_th = sin(x_sks.theta());
     const T cos_th = cos(x_sks.theta());
@@ -276,14 +290,15 @@ void get_dxdX(Jacobian<T, CKS3D, SKS3D>& jac, const Coordinates<SKS3D, T>& x_sks
  @note The theta and phi_ks rows are undefined on the axis x = y = 0, where the spherical coordinates are singular
 */
 template<typename T, typename U>
-void get_dxdX(Jacobian<T, SKS3D, CKS3D>& jac, const Coordinates<CKS3D, T>& x_cks, const U alpha){
+void get_dxdX(Jacobian<T, SKS3D, CKS3D>& jac, const Coordinates<CKS3D, T>& x_cks, const U alpha, const U h, const U r0){
     const T x = x_cks.x();
     const T y = x_cks.y();
-    const T r = kerr_radius(x_cks, alpha);
-    const T r2_alpha2 = r*r + alpha*alpha;
+    const T r_sq = kerr_radius_sqr(x_cks, alpha, h, r0);
+    const T r = sqrt(r_sq);
+    const T r2_alpha2 = r_sq + alpha*alpha;
     const T sqrt_r2_alpha2 = sqrt(r2_alpha2);
     const T cos_th = x_cks.z()/r;
-    const T sig = r*r + alpha*alpha*cos_th*cos_th;
+    const T sig = r_sq + alpha*alpha*cos_th*cos_th;
     const T rho2 = x*x + y*y;
     const T rho = sqrt(rho2);
 
@@ -310,27 +325,27 @@ void get_dxdX(Jacobian<T, SKS3D, CKS3D>& jac, const Coordinates<CKS3D, T>& x_cks
 template<typename T, typename U>
 void get_coords(Coordinates<CKS3D, T>& x_cks, const Coordinates<MKS3D, T>& x_mks, const U alpha, const U h, const U r0){
     Coordinates<SKS3D, T> x_sks;
-    get_coords(x_sks, x_mks, h, r0);
-    get_coords(x_cks, x_sks, alpha);
+    get_coords(x_sks, x_mks, alpha, h, r0);
+    get_coords(x_cks, x_sks, alpha, h, r0);
 }
 
 /// @brief x_mks(x_cks)
 template<typename T, typename U>
 void get_coords(Coordinates<MKS3D, T>& x_mks, const Coordinates<CKS3D, T>& x_cks, const U alpha, const U h, const U r0){
     Coordinates<SKS3D, T> x_sks;
-    get_coords(x_sks, x_cks, alpha);
-    get_coords(x_mks, x_sks, h, r0);
+    get_coords(x_sks, x_cks, alpha, h, r0);
+    get_coords(x_mks, x_sks, alpha, h, r0);
 }
 
 /// @brief J = dx_cks/dx_mks at x_mks = (dx_cks/dx_sks)(dx_sks/dx_mks). The second factor is diagonal, and scales the columns
 template<typename T, typename U>
 void get_dxdX(Jacobian<T, CKS3D, MKS3D>& jac, const Coordinates<MKS3D, T>& x_mks, const U alpha, const U h, const U r0){
     Coordinates<SKS3D, T> x_sks;
-    get_coords(x_sks, x_mks, h, r0);
+    get_coords(x_sks, x_mks, alpha, h, r0);
     Jacobian<T, CKS3D, SKS3D> dcks_dsks;
-    get_dxdX(dcks_dsks, x_sks, alpha);
+    get_dxdX(dcks_dsks, x_sks, alpha, h, r0);
     Jacobian<T, SKS3D, MKS3D> dsks_dmks;
-    get_dxdX(dsks_dmks, x_mks, h, r0);
+    get_dxdX(dsks_dmks, x_mks, alpha, h, r0);
 
     for (int i = 0; i < 3; ++i){
         for (int j = 0; j < 3; ++j){
@@ -343,11 +358,11 @@ void get_dxdX(Jacobian<T, CKS3D, MKS3D>& jac, const Coordinates<MKS3D, T>& x_mks
 template<typename T, typename U>
 void get_dxdX(Jacobian<T, MKS3D, CKS3D>& jac, const Coordinates<CKS3D, T>& x_cks, const U alpha, const U h, const U r0){
     Coordinates<SKS3D, T> x_sks;
-    get_coords(x_sks, x_cks, alpha);
+    get_coords(x_sks, x_cks, alpha, h, r0);
     Jacobian<T, MKS3D, SKS3D> dmks_dsks;
-    get_dxdX(dmks_dsks, x_sks, h, r0);
+    get_dxdX(dmks_dsks, x_sks, alpha, h, r0);
     Jacobian<T, SKS3D, CKS3D> dsks_dcks;
-    get_dxdX(dsks_dcks, x_cks, alpha);
+    get_dxdX(dsks_dcks, x_cks, alpha, h, r0);
 
     for (int i = 0; i < 3; ++i){
         for (int j = 0; j < 3; ++j){
@@ -366,7 +381,7 @@ void get_coords_and_dxdX(
 
     const T x = x_cks.x();
     const T y = x_cks.y();
-    const T r = kerr_radius(x_cks, alpha);
+    const T r = sqrt(kerr_radius_sqr(x_cks, alpha, h, r0));
     const T r2_alpha2 = r*r + alpha*alpha;
     const T sqrt_r2_alpha2 = sqrt(r2_alpha2);
     const T rho = sqrt(x*x + y*y);

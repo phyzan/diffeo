@@ -21,6 +21,12 @@
 
 namespace geom::adm{
 
+/// @brief In units of rg = GM/c^2 (returns 2 for spin=0)
+template<typename T>
+T event_horizon(const T& spin){
+    return 1 + sqrt(1 - spin*spin);
+}
+
 template<typename T>
 T sin_sqr(const T x){
     const T sin_x = sin(x);
@@ -503,7 +509,7 @@ struct KerrMKS3D : ADMMetric<KerrMKS3D<T>, MKS3D, T>{
     /// @brief The lapse = 1/sqrt(1 + 2r/Sigma), as in spherical KS
     T lapse(const Coords& x) const {
         Coordinates<SKS3D, T> x_sks;
-        get_coords(x_sks, x, h, r0);
+        get_coords(x_sks, x, alpha, h, r0);
         return sks().lapse(x_sks);
     }
 
@@ -557,8 +563,8 @@ struct KerrMKS3D : ADMMetric<KerrMKS3D<T>, MKS3D, T>{
 
     /// @brief The spherical KS point x_sks(x), and the diagonal J = dx_sks/dx
     void to_sks(Coordinates<SKS3D, T>& x_sks, Jacobian<T, SKS3D, MKS3D>& jac, const Coords& x) const {
-        get_coords(x_sks, x, h, r0);
-        get_dxdX(jac, x, h, r0);
+        get_coords(x_sks, x, alpha, h, r0);
+        get_dxdX(jac, x, alpha, h, r0);
     }
 };
 
@@ -567,7 +573,7 @@ struct KerrMKS3D : ADMMetric<KerrMKS3D<T>, MKS3D, T>{
 // --------- 3D Kerr in Cartesian KS ----------
 
 /*
-With M = 1, the Kerr radius r (see kerr_radius) and
+With M = 1, the Kerr radius r (see kerr_radius_sqr) and
 
     f = 2 r^3/(r^4 + alpha^2 z^2) = 2r/Sigma,   l = ((r x + alpha y)/(r^2 + alpha^2), (r y - alpha x)/(r^2 + alpha^2), z/r),
 
@@ -733,13 +739,14 @@ struct KerrCKS3D : ADMMetric<KerrCKS3D<T>, CKS3D, T>{
 
     /// @brief f = 2 r^3/(r^4 + alpha^2 z^2)
     T f_of(const Coords& x) const {
-        const T r = kerr_radius(x, alpha);
-        return 2*r*r*r/(r*r*r*r + alpha*alpha*x.z()*x.z());
+        const T rsq = kerr_radius_sqr(x, alpha, T(0), T(0)); // h, r0 are unused in CKS
+        const T r = sqrt(rsq);
+        return 2*rsq*r/(rsq*rsq + alpha*alpha*x.z()*x.z());
     }
 
     /// @brief The Kerr radius r, f and l_i at x
     void f_and_l(T& r, T& f, std::array<T, 3>& l, const Coords& x) const {
-        r = kerr_radius(x, alpha);
+        r = sqrt(kerr_radius_sqr(x, alpha, T(0), T(0))); // h, r0 are unused in CKS
         const T r2_alpha2 = r*r + alpha*alpha;
         f = 2*r*r*r/(r*r*r*r + alpha*alpha*x.z()*x.z());
         l[0] = (r*x.x() + alpha*x.y())/r2_alpha2;
