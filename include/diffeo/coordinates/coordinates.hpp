@@ -43,6 +43,11 @@ void get_coords(Coordinates<CoordSys, T>& xA, const Coordinates<NewCoordSys, T>&
     static_assert(sizeof(T) == 0, "get_coords not implemented for this coordinate transformation");
 }
 
+template<typename T, typename CoordSys, typename... Args>
+void get_coords(Coordinates<CoordSys, T>& xA, const Coordinates<CoordSys, T>& xB, Args&&... /*args*/){
+    xA = xB;
+}
+
 /// @brief Get J = dxA/dxB
 template<typename T, typename CoordSys, typename NewCoordSys, typename... Args>
 void get_dxdX(
