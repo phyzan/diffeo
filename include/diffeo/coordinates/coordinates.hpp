@@ -75,6 +75,28 @@ struct BaseCoordinates{
         return data[i];
     }
 
+    // ---- Array access to the components ----
+
+    static constexpr size_t size(){
+        return N;
+    }
+
+    T* begin(){
+        return data.data();
+    }
+
+    T* end(){
+        return data.data() + N;
+    }
+
+    const T* begin() const{
+        return data.data();
+    }
+
+    const T* end() const{
+        return data.data() + N;
+    }
+
     /// @brief Compute J = dx'/dx at the current coordinates
     template<typename NewCoordSys, typename... Args>
     Jacobian<T, NewCoordSys, CoordSys> dXdx(Args&&... args) const{

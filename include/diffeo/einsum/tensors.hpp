@@ -1039,6 +1039,51 @@ public:
         return data_(idx...);
     }
 
+    // ---- Flat access: all the components in Fastor's storage order (row-major) ----
+
+    // The number of components, the product of the axis lengths
+    static constexpr size_t size(){
+        return fastor_type::size();
+    }
+
+    T* data(){
+        return data_.data();
+    }
+
+    const T* data() const{
+        return data_.data();
+    }
+
+    // A[k]: the k-th component of the flat array, e.g. A[i*N + j] == A(i, j) for a rank-2 A with
+    // axes of length N. For a rank-1 tensor, v[i] == v(i)
+    template<std::integral Int>
+    T& operator[](const Int k){
+        assert(static_cast<size_t>(k) < size() && "Index out of bounds"); // a negative k wraps past size()
+        return data()[k];
+    }
+
+    template<std::integral Int>
+    const T& operator[](const Int k) const{
+        assert(static_cast<size_t>(k) < size() && "Index out of bounds"); // a negative k wraps past size()
+        return data()[k];
+    }
+
+    T* begin(){
+        return data();
+    }
+
+    T* end(){
+        return data() + size();
+    }
+
+    const T* begin() const{
+        return data();
+    }
+
+    const T* end() const{
+        return data() + size();
+    }
+
 private:
 
     static constexpr std::array<size_t, rank> shape_{Axes::Num...};
