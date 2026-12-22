@@ -71,7 +71,7 @@ struct BaseCoordinates{
 
     template<std::integral Int>
     inline T& operator[](Int i) {
-        assert(i >= 0 && i < CoordSys::N && "Index out of bounds");
+        assert(i >= 0 && i < static_cast<Int>(CoordSys::N) && "Index out of bounds");
         return data[i];
     }
 
